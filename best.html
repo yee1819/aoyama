@@ -22,6 +22,7 @@
   </div>
 
   <div class="tabs subview-tabs" id="viewTabs">
+    <button type="button" data-view="pb">全員PB一覧</button>
     <button type="button" data-view="list" class="active">一覧（種目別テーブル）</button>
     <button type="button" data-view="year">入学年サマリー（世代）</button>
     <button type="button" data-view="gen">学年別（世代対決）</button>
@@ -59,6 +60,10 @@
         <option value="all">全部成績</option>
         <option value="enrolled">在学中のみ</option>
       </select>
+    </div>
+    <div class="field" id="pbExtrasField" hidden>
+      <label>追加表示</label>
+      <div class="pill-row" id="pbExtras"></div>
     </div>
     <div class="field" id="genSortField" hidden>
       <label>並べ替え</label>
@@ -132,6 +137,7 @@ const $ = (id) => document.getElementById(id);
 const $sexTabs = $("sexTabs"), $scope = $("scope"), $year = $("year");
 const $q = $("q"), $include = $("include"), $item = $("item"), $out = $("out"), $count = $("count");
 const $layoutTabs = $("layoutTabs"), $viewTabs = $("viewTabs"), $includeField = $("includeField");
+const $pbExtras = $("pbExtras"), $pbExtrasField = $("pbExtrasField");
 const $gradeTabs = $("gradeTabs");
 const $genSort = $("genSort"), $avgScope = $("avgScope"), $avgItems = $("avgItems"), $avgPeriod = $("avgPeriod");
 const $avgBase = $("avgBase");
@@ -142,9 +148,11 @@ const $genSortField = $("genSortField");
 
 let sex = qs("sex") === "女" ? "女" : "男";
 let layout = qs("layout") === "players" ? "players" : "current";
-let viewMode = ["list", "year", "gen", "avg"].includes(qs("view")) ? qs("view") : "list";
+let viewMode = ["list", "year", "gen", "avg", "pb"].includes(qs("view")) ? qs("view") : "list";
 let gradeFilter = [1, 2, 3, 4].includes(Number(qs("grade"))) ? Number(qs("grade")) : 0;
 let sort = { key: null, dir: 1 };
+let pbSort = { key: "five_5000m", dir: 1 };
+let pbExtrasSel = new Set(["hs5000"]);
 let genSortGrade = 4;
 let genDetail = null;          // 世代対決でクリックした「世代 × 学年」
 let avgItemsSel = new Set();
@@ -152,6 +160,51 @@ let avgItemsSel = new Set();
 $scope.value = ["all", "active", "player"].includes(qs("scope")) ? qs("scope") : "active";
 $include.value = qs("include") === "enrolled" ? "enrolled" : "all";
 $q.value = qs("q") || "";
+
+const SCORE_DISTANCES = {
+  eight_800m: 800, fifteen_1500m: 1500, one_mile: 1609.344,
+  three_3000m: 3000, three_3000sc: 3000, five_5000m: 5000, five_km: 5000,
+  ten_10000m: 10000, ten_km: 10000, fifteen_km: 15000, twenty_km: 20000,
+  twenty_three_five_km: 23500, half_marathon: 21097.5, thirty_km: 30000,
+  marathon: 42195, two_mile: 3218.688, eight_km: 8000, ten_mile: 16093.44,
+};
+const SCORE_TIERS = {
+  five_5000m: [810, 825, 840],
+  ten_10000m: [1680, 1710, 1740],
+  half_marathon: [3720, 3780, 3840],
+};
+function scoreTierClass(item, seconds) {
+  if (!pbExtrasSel.has("color") || !SCORE_TIERS[item]) return "";
+  const [gold, silver, bronze] = SCORE_TIERS[item];
+  if (seconds <= gold) return " pb-tier-gold";
+  if (seconds <= silver) return " pb-tier-silver";
+  if (seconds <= bronze) return " pb-tier-bronze";
+  return "";
+}
+function scoreBoxBySeconds(seconds, item, { best = false } = {}) {
+  const extras = [];
+  if (pbExtrasSel.has("pace") && SCORE_DISTANCES[item]) {
+    extras.push(`<span>${t("配速", "配速")} ${fmtPace(seconds, SCORE_DISTANCES[item])}/km</span>`);
+  }
+  return `<span class="pb-score-box${scoreTierClass(item, seconds)}">
+    <span class="time${best ? " pb-cell" : ""}">${fmtSec2(seconds)}</span>
+    ${extras.length ? `<span class="pb-overview-meta">${extras.join("")}</span>` : ""}
+  </span>`;
+}
+function scoreBoxByRecord(record, item, student, { best = false } = {}) {
+  if (!record) return "—";
+  const extras = [];
+  if (pbExtrasSel.has("pace") && SCORE_DISTANCES[item]) {
+    extras.push(`<span>${t("配速", "配速")} ${fmtPace(record.seconds, SCORE_DISTANCES[item])}/km</span>`);
+  }
+  if (pbExtrasSel.has("date") && student) {
+    extras.push(`<span>${t("樹立日", "创造日")} ${fmtDateCell(record, student)}</span>`);
+  }
+  return `<span class="pb-score-box${scoreTierClass(item, record.seconds)}">
+    <span class="time${best ? " pb-cell" : ""}">${scoreText(record)}</span>
+    ${extras.length ? `<span class="pb-overview-meta">${extras.join("")}</span>` : ""}
+  </span>`;
+}
 
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 /** 秒 → 「13:45.67」/「1:02:33.45」（小数第2位まで必ず出す） */
@@ -161,6 +214,13 @@ function fmtSec2(sec) {
   const m = Math.floor((sec % 3600) / 60);
   const s = sec % 60;
   return (h ? `${h}:${String(m).padStart(2, "0")}` : String(m)) + ":" + s.toFixed(2).padStart(5, "0");
+}
+function fmtPace(sec, meters) {
+  if (sec == null || !meters) return "—";
+  const pace = sec / (meters / 1000);
+  const mins = Math.floor(pace / 60);
+  const secs = pace - mins * 60;
+  return `${mins}:${secs.toFixed(1).padStart(4, "0")}`;
 }
 /** 成绩单元格 → 有对应大会的话点进大会详情页 */
 function recCell(rec, inner) {
@@ -322,6 +382,36 @@ function fillAvgItems() {
     }));
 }
 
+function renderPbExtras(includeOverviewOptions = false) {
+  const hideSb = $scope.value === "all";
+  const options = [
+    { key: "hs5000", ja: "高校PB", zh: "高中PB" },
+    { key: "pace", ja: "配速", zh: "配速" },
+    { key: "date", ja: "樹立日", zh: "创造日" },
+    { key: "sb5000", ja: "5000SB", zh: "5000 SB" },
+    { key: "sb10000", ja: "10000SB", zh: "10000 SB" },
+    { key: "sbhalf", ja: "ハーフSB", zh: "半马 SB" },
+    { key: "color", ja: "色分け", zh: "分段配色" },
+    { key: "grade", ja: "学年", zh: "年级" },
+  ].filter((option) => {
+    if (hideSb && ["sb5000", "sb10000", "sbhalf"].includes(option.key)) return false;
+    return includeOverviewOptions || !["hs5000", "grade", "sb5000", "sb10000", "sbhalf"].includes(option.key);
+  });
+  $pbExtras.innerHTML = options.map((option) =>
+    `<button type="button" class="btn ghost ${pbExtrasSel.has(option.key) ? "active" : ""}"
+      data-pb-extra="${option.key}">${t(option.ja, option.zh)}</button>`).join("");
+  $pbExtras.querySelectorAll("[data-pb-extra]").forEach((button) =>
+    button.addEventListener("click", () => {
+      const key = button.dataset.pbExtra;
+      if (pbExtrasSel.has(key)) pbExtrasSel.delete(key);
+      else pbExtrasSel.add(key);
+      if (key === "hs5000" && !pbExtrasSel.has("hs5000") && pbSort.key === "hs5000") {
+        pbSort = { key: "five_5000m", dir: 1 };
+      }
+      render();
+    }));
+}
+
 function filtered() {
   let list = scoped(store.studentsBySex(sex));
   if ($year.value) list = list.filter((s) => s.enrollmentYear === $year.value);
@@ -407,11 +497,11 @@ function renderList(students) {
           const rec = r.cells[idx];
           if (!rec) return `<span style="color:var(--line)">—</span>`;
           const isBest = r.best && rec.id === r.best.id;
-          return recCell(rec, `<span class="time${isBest ? " pb-cell" : ""}">${scoreText(rec)}</span>`);
+          return recCell(rec, scoreBoxByRecord(rec, item, r.student, { best: isBest }));
         },
       })),
       { label: "ベスト", cls: "num", sortKey: "best", render: (r) => r.best
-        ? recCell(r.best, `<span class="time"><b>${scoreText(r.best)}</b></span>`) : "—" },
+        ? recCell(r.best, scoreBoxByRecord(r.best, item, r.student, { best: true })) : "—" },
     ], rows, { onSort: (key) => {
       sort = { key, dir: sort.key === key ? -sort.dir : 1 };
       render();
@@ -479,9 +569,9 @@ function renderYear(students) {
           const rec = r.cells[idx];
           if (!rec) return `<td class="num"><span style="color:var(--line)">—</span></td>`;
           const isBest = r.best && rec.id === r.best.id;
-          return `<td class="num">${recCell(rec, `<span class="time${isBest ? " pb-cell" : ""}">${scoreText(rec)}</span>`)}</td>`;
+          return `<td class="num">${recCell(rec, scoreBoxByRecord(rec, item, r.student, { best: isBest }))}</td>`;
         }).join("")}
-        <td class="num">${r.best ? recCell(r.best, `<span class="time"><b>${scoreText(r.best)}</b></span>`) : "—"}</td>
+        <td class="num">${r.best ? recCell(r.best, scoreBoxByRecord(r.best, item, r.student, { best: true })) : "—"}</td>
       </tr>`).join("")}</tbody>
       <tfoot><tr><td></td><td colspan="2" style="color:var(--muted);font-size:12px">${t("全員平均", "全员平均")}</td>
         ${foot.map((f) => `<td class="num"><span class="time" style="color:var(--muted)">${f ? fmtSec2(f.avg) : "—"}</span></td>`).join("")}
@@ -576,7 +666,7 @@ function renderGen(students) {
         ${COLS.map((c, g) => {
           const v = stat.get(`${y}|${g}`);
           if (!v) return `<td class="num"><span style="color:var(--line)">—</span></td>`;
-          return `<td class="num"><span class="time">${formatScore(v.avg, false)}</span> ${badge(v.rank)}
+          return `<td class="num">${scoreBoxBySeconds(v.avg, item)} ${badge(v.rank)}
             <button type="button" class="btn ghost mini" data-genyear="${y}" data-gengrade="${g}"
               title="${t("この学年のランキングを見る", "查看该学年的排行")}">${v.n}名</button></td>`;
         }).join("")}</tr>`).join("")}</tbody>
@@ -614,7 +704,7 @@ function renderGen(students) {
     renderTable(dc.querySelector(".body"), [
       { label: "#", cls: "mid", render: (r) => `<span class="rank">${r.rank}</span>` },
       { label: "選手", cls: "name", render: (r) => `<a href="player.html?id=${r.s.id}">${esc(r.s.name)}</a>` },
-      { label: "記録", cls: "num", render: (r) => `<span class="time">${formatScore(r.rec.seconds)}</span>` },
+      { label: "記録", cls: "num", render: (r) => scoreBoxByRecord(r.rec, item, r.s) },
       { label: "樹立日", cls: "mid", render: (r) => fmtDateCell(r.rec, r.s) },
       { label: "大会", render: (r) => (r.rec.competitionId
         ? `<a href="race.html?type=competition&id=${r.rec.competitionId}">${esc(r.rec.competitionName || "—")}</a>`
@@ -713,7 +803,171 @@ function renderAvg() {
   $out.append(foot);
 }
 
-// ---------- ビュー 5：選手ごとの自己ベスト推移（学年別） ----------
+// ---------- ビュー 5：全員 PB 一覧 ----------
+function renderPbOverview(students) {
+  const items = ["five_5000m", "ten_10000m", "half_marathon"];
+  const sbColumns = [
+    { key: "sb5000", item: "five_5000m", label: "5000SB" },
+    { key: "sb10000", item: "ten_10000m", label: "10000SB" },
+    { key: "sbhalf", item: "half_marathon", label: "ハーフSB" },
+  ];
+  const seasonFrom = `${CUR_AY}-04-01`;
+  const seasonTo = `${CUR_AY + 1}-03-31`;
+  const seasonSb = (student, item) => {
+    let best = null;
+    for (const record of store.recordsOf(student.id, { include: $include.value })) {
+      if (record.item !== item || record.isFinished === false || record.seconds == null) continue;
+      if (!record.date || record.date < seasonFrom || record.date > seasonTo || record.date > todayISO) continue;
+      if (!best || record.seconds < best.seconds) best = record;
+    }
+    return best;
+  };
+  const source = students.slice()
+    .sort((a, b) => Number(a.id) - Number(b.id) || a.name.localeCompare(b.name, "ja"));
+  const rows = source.map((student, index) => {
+    const pbMap = new Map(store.personalBests(student.id, { include: $include.value })
+      .map((pb) => [pb.item, pb.record]));
+    const highSchool5000 = store.yearBests(student.id, { include: "all" })
+      .get("five_5000m")?.[0] || null;
+    return {
+      baseOrder: index + 1,
+      student,
+      records: Object.fromEntries(items.map((item) => [item, pbMap.get(item) || null])),
+      season: Object.fromEntries(items.map((item) => [item, seasonSb(student, item)])),
+      highSchool5000,
+    };
+  });
+  const scoreOf = (row, item) => row.records[item]?.seconds ?? Infinity;
+  const ordered = rows.slice().sort((a, b) => {
+    if (pbSort.key === "name") {
+      return pbSort.dir * a.student.name.localeCompare(b.student.name, "ja") || a.baseOrder - b.baseOrder;
+    }
+    if (items.includes(pbSort.key)) {
+      const av = scoreOf(a, pbSort.key);
+      const bv = scoreOf(b, pbSort.key);
+      if (av === Infinity && bv === Infinity) return a.baseOrder - b.baseOrder;
+      if (av === Infinity) return 1;
+      if (bv === Infinity) return -1;
+      return pbSort.dir * (av - bv) || a.baseOrder - b.baseOrder;
+    }
+    const sbColumn = sbColumns.find((column) => column.key === pbSort.key);
+    if (sbColumn) {
+      const av = a.season[sbColumn.item]?.seconds ?? Infinity;
+      const bv = b.season[sbColumn.item]?.seconds ?? Infinity;
+      if (av === Infinity && bv === Infinity) return a.baseOrder - b.baseOrder;
+      if (av === Infinity) return 1;
+      if (bv === Infinity) return -1;
+      return pbSort.dir * (av - bv) || a.baseOrder - b.baseOrder;
+    }
+    if (pbSort.key === "hs5000") {
+      const av = a.highSchool5000?.seconds ?? Infinity;
+      const bv = b.highSchool5000?.seconds ?? Infinity;
+      if (av === Infinity && bv === Infinity) return a.baseOrder - b.baseOrder;
+      if (av === Infinity) return 1;
+      if (bv === Infinity) return -1;
+      return pbSort.dir * (av - bv) || a.baseOrder - b.baseOrder;
+    }
+    if (pbSort.key === "grade") {
+      const aGrade = activeIds.has(a.student.id) ? (store.gradeAt(a.student, todayISO) ?? 99) : 99;
+      const bGrade = activeIds.has(b.student.id) ? (store.gradeAt(b.student, todayISO) ?? 99) : 99;
+      return pbSort.dir * (aGrade - bGrade) || a.baseOrder - b.baseOrder;
+    }
+    return a.baseOrder - b.baseOrder;
+  });
+  if (pbExtrasSel.has("grade")) {
+    for (const row of ordered) {
+      const grade = activeIds.has(row.student.id) ? store.gradeAt(row.student, todayISO) : null;
+      row.__cls = `grade-row ${grade ? `grade-row-${grade}` : "grade-row-ob"}`;
+    }
+  }
+  $count.textContent = t(
+    `${rows.length}名 ／ 全員PB一覧（${$include.value === "enrolled" ? "在学中のみ" : "高校時代を含む"}）`,
+    `${rows.length}人 ／ 全员 PB 一览（${$include.value === "enrolled" ? "仅在校期间" : "含高中时期"}）`,
+  );
+  $out.textContent = "";
+  const card = document.createElement("section");
+  card.className = "card pad-0";
+  card.innerHTML = `<div class="card-title" style="padding:16px 16px 0">
+      <h3>${t("全員PB一覧", "全员 PB 一览")}</h3>
+      <span class="hint">${t("成績の見出しをクリックで並べ替え ／ 序号は表示順に連番", "点击成绩表头排序 ／ 序号按当前显示顺序编号")}</span>
+    </div>
+    <div class="body" style="padding:0 4px 8px"></div>`;
+  $out.append(card);
+  const columns = [
+    { label: "序号", cls: "mid", render: (_row, index) => `<span class="pb-sequence">${index + 1}</span>` },
+    { label: "選手", cls: "name", sortKey: "name", render: (row) =>
+      `<a href="player.html?id=${row.student.id}">${esc(row.student.name)}</a>` },
+  ];
+  const averageValues = [];
+  if (pbExtrasSel.has("grade")) {
+    columns.push({
+      label: t("学年", "年级"),
+      cls: "mid",
+      sortKey: "grade",
+      render: (row) => {
+        if (!activeIds.has(row.student.id)) return `<span class="badge dim">OB</span>`;
+        const grade = store.gradeAt(row.student, todayISO);
+        return grade
+          ? `<span class="badge grade-badge grade-${grade}">${gradeLabel(grade)}</span>`
+          : `<span class="badge green">${t("在籍", "在籍")}</span>`;
+      },
+    });
+  }
+  if (pbExtrasSel.has("hs5000")) {
+    columns.push({
+      label: "高校5000", cls: "num", sortKey: "hs5000", render: (row) =>
+        row.highSchool5000 ? recCell(row.highSchool5000,
+          scoreBoxByRecord(row.highSchool5000, "five_5000m", row.student)) : "—",
+    });
+    averageValues.push(avgTop(ordered.map((row) => row.highSchool5000?.seconds).filter(Number.isFinite), 0));
+  }
+  for (const item of items) {
+    columns.push({
+      label: item === "half_marathon" ? "ハーフ" : ITEM_LABELS[item],
+      cls: "num",
+      sortKey: item,
+      render: (row) => {
+        const record = row.records[item];
+        return record ? recCell(record, scoreBoxByRecord(record, item, row.student)) : "—";
+      },
+    });
+    averageValues.push(avgTop(ordered.map((row) => row.records[item]?.seconds).filter(Number.isFinite), 0));
+    const sbColumn = sbColumns.find((column) => column.item === item);
+    if (sbColumn && $scope.value !== "all" && pbExtrasSel.has(sbColumn.key)) {
+      columns.push({
+        label: sbColumn.label,
+        cls: "num",
+        sortKey: sbColumn.key,
+        render: (row) => {
+          const record = row.season[item];
+          return record ? recCell(record, scoreBoxByRecord(record, item, row.student)) : "—";
+        },
+      });
+      averageValues.push(avgTop(ordered.map((row) => row.season[item]?.seconds).filter(Number.isFinite), 0));
+    }
+  }
+  renderTable(card.querySelector(".body"), columns, ordered, {
+    onSort: (key) => {
+      pbSort = { key, dir: pbSort.key === key ? -pbSort.dir : 1 };
+      render();
+    },
+    sortState: pbSort,
+    empty: t("記録がありません", "没有记录"),
+  });
+  const gradeOffset = pbExtrasSel.has("grade") ? 1 : 0;
+  const foot = document.createElement("tfoot");
+  foot.innerHTML = `<tr><td></td><td colspan="${1 + gradeOffset}" class="list-average-label">${t("全員平均", "全员平均")}</td>
+    ${averageValues.map((value, index) => {
+      const dataColumn = columns[index + 2 + gradeOffset];
+      const sbColumn = sbColumns.find((column) => column.key === dataColumn?.sortKey);
+      const item = sbColumn?.item || (dataColumn?.sortKey === "hs5000" ? "five_5000m" : dataColumn?.sortKey);
+      return `<td class="num">${value != null ? scoreBoxBySeconds(value, item) : "—"}</td>`;
+    }).join("")}</tr>`;
+  const table = card.querySelector("table");
+  if (table) table.append(foot);
+}
+
+// ---------- ビュー 6：選手ごとの自己ベスト推移（学年別） ----------
 function renderPlayers(students) {
   const list = students.slice().sort((a, b) =>
     Number(b.enrollmentYear || 0) - Number(a.enrollmentYear || 0)
@@ -743,7 +997,11 @@ function renderPlayers(students) {
         </div>
         <span class="badge ${active ? "green" : "dim"}">${active ? t("現役", "现役") : "OB"}</span>
       </div>
-      ${pbMatrixHtml(store, student)}`;
+      ${pbMatrixHtml(store, student, {
+        pace: pbExtrasSel.has("pace"),
+        date: pbExtrasSel.has("date"),
+        color: pbExtrasSel.has("color"),
+      })}`;
     grid.append(card);
   }
   $out.append(grid);
@@ -755,9 +1013,13 @@ function render() {
   const view = viewMode;
   if (view !== "gen") genDetail = null;
   const showGrades = $scope.value === "active"
-    && (layout === "players" || (layout === "current" && view === "list"));
+    && (layout === "players" || (layout === "current" && (view === "list" || view === "pb")));
   $gradeTabs.hidden = !showGrades;
   if (showGrades) renderGradeTabs();
+  const scoreView = ["list", "year", "gen", "pb"].includes(view);
+  const showScoreExtras = layout === "players" || scoreView;
+  $pbExtrasField.hidden = !showScoreExtras;
+  if (showScoreExtras) renderPbExtras(layout === "current" && view === "pb");
 
   if (layout === "players") {
     $viewTabs.hidden = true;
@@ -777,7 +1039,7 @@ function render() {
 
   $viewTabs.hidden = false;
   $includeField.hidden = false;
-  $itemField.hidden = view === "avg";
+  $itemField.hidden = view === "avg" || view === "pb";
   $avgItemsField.hidden = view !== "avg";
   $avgScopeField.hidden = view !== "avg";
   $avgPeriodField.hidden = view !== "avg";
@@ -787,16 +1049,17 @@ function render() {
   if (view === "gen") $avgScopeField.hidden = false;
   // 「対象」在所有视图里都有效（既定＝現役のみ）
   $scopeField.hidden = false;
-  $yearField.hidden = !(view === "list" || view === "year");
-  $qField.hidden = view !== "list";
+  $yearField.hidden = !(view === "list" || view === "year" || view === "pb");
+  $qField.hidden = view !== "list" && view !== "pb";
   $out.textContent = "";
 
   if (view === "year" || view === "gen" || view === "avg") {
     // 这些视图不需要按姓名/年份过滤
     $year.value = $year.value || "";
   }
-  const students = view === "list" ? filtered() : scoped(store.studentsBySex(sex));
+  const students = (view === "list" || view === "pb") ? filtered() : scoped(store.studentsBySex(sex));
 
+  if (view === "pb") return renderPbOverview(students);
   if (view === "avg") {
     $count.textContent = t("全チーム平均の推移（年度ごとに、その年度のベストを平均）",
       "全队平均推移（按年度，取该年度最好成绩的平均）");
@@ -824,6 +1087,7 @@ $viewTabs.querySelectorAll("[data-view]").forEach((button) =>
   button.addEventListener("click", () => {
     viewMode = button.dataset.view;
     sort = { key: null, dir: 1 };
+    pbSort = { key: "five_5000m", dir: 1 };
     const next = new URL(location.href);
     next.searchParams.set("view", viewMode);
     history.replaceState(null, "", next);
@@ -833,6 +1097,7 @@ $layoutTabs.querySelectorAll("[data-layout]").forEach((button) =>
   button.addEventListener("click", () => {
     layout = button.dataset.layout === "players" ? "players" : "current";
     sort = { key: null, dir: 1 };
+    pbSort = { key: "five_5000m", dir: 1 };
     const next = new URL(location.href);
     next.searchParams.set("layout", layout);
     history.replaceState(null, "", next);
@@ -840,6 +1105,9 @@ $layoutTabs.querySelectorAll("[data-layout]").forEach((button) =>
   }));
 $scope.addEventListener("change", () => {
   if ($scope.value !== "active") gradeFilter = 0;
+  if ($scope.value === "all" && ["sb5000", "sb10000", "sbhalf"].includes(pbSort.key)) {
+    pbSort = { key: "five_5000m", dir: 1 };
+  }
   fillYears();
   render();
 });

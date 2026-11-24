@@ -78,6 +78,16 @@
         <option value="all">全成績（1人複数行）</option>
       </select>
     </div>
+    <div class="field option-field">
+      <label>追加表示</label>
+      <div class="pill-row">
+        <button type="button" class="btn ghost" id="showCompare">比較</button>
+        <span class="option-separator" aria-hidden="true"></span>
+        <button type="button" class="btn ghost" id="showSeason">今季</button>
+        <span class="option-separator" aria-hidden="true"></span>
+        <button type="button" class="btn ghost" id="showPace">ペース</button>
+      </div>
+    </div>
     <div class="field">
       <label>1人あたり</label>
       <select id="perN">
@@ -112,7 +122,7 @@
     <div id="table"></div>
   </section>
 
-  <section class="card">
+  <section class="card" id="chartCard" hidden>
     <div class="card-title">
       <h3>記録の推移</h3>
       <div class="pill-row">
@@ -179,12 +189,32 @@ const $topN = document.getElementById("topN");
 const $lineStyle = document.getElementById("lineStyle");
 const $majorRelay = document.getElementById("majorRelay");
 const $majorEdition = document.getElementById("majorEdition");
+const $showCompare = document.getElementById("showCompare");
+const $showSeason = document.getElementById("showSeason");
+const $showPace = document.getElementById("showPace");
+const $chartCard = document.getElementById("chartCard");
 
 const ITEMS_BY_SEX = {
   "男": ["five_5000m", "ten_10000m", "half_marathon", "three_3000m", "fifteen_1500m"],
   "女": ["fifteen_1500m", "three_3000m", "five_5000m", "ten_10000m", "half_marathon"],
 };
 const ALL_ITEMS = [...new Set([...ITEM_ORDER])].filter((k) => store.records.some((r) => r.item === k));
+const ITEM_DISTANCE_M = {
+  eight_800m: 800, fifteen_1500m: 1500, three_3000m: 3000, three_3000sc: 3000,
+  five_5000m: 5000, five_km: 5000, ten_10000m: 10000, ten_km: 10000,
+  half_marathon: 21097.5, marathon: 42195,
+};
+let showPace = qs("pace") === "1";
+let showCompare = qs("compare") === "1";
+let showSeason = qs("season") !== "0";
+
+function paceLabel(seconds, item) {
+  const meters = ITEM_DISTANCE_M[item];
+  if (seconds == null || !meters) return "—";
+  const pace = seconds / (meters / 1000);
+  const minutes = Math.floor(pace / 60);
+  return `${minutes}:${(pace - minutes * 60).toFixed(1).padStart(4, "0")}/km`;
+}
 
 function fillItems() {
   const preferred = ITEMS_BY_SEX[$sex.value].filter((k) => ALL_ITEMS.includes(k));
@@ -261,7 +291,7 @@ const isHl = (student) => !!student
   && ((hlYear && String(student.enrollmentYear) === hlYear) || hlIds.has(student.id));
 /** 行のクラス：今季（緑）＋ハイライト（金） */
 const rowCls = (student, date) =>
-  [inSeason(date) ? "row-current" : "", isHl(student) ? "row-hl" : ""].filter(Boolean).join(" ");
+  [showSeason && inSeason(date) ? "row-current" : "", isHl(student) ? "row-hl" : ""].filter(Boolean).join(" ");
 
 function fillHlYears() {
   const years = [...new Set(store.studentsBySex($sex.value).map((s) => s.enrollmentYear).filter(Boolean))]
@@ -334,6 +364,9 @@ document.getElementById("clearSel").onclick = () => { selected = []; render(); }
 
 $date.addEventListener("change", () => { syncMajorFromDate(); render(); });
 $item.addEventListener("change", () => { selected = []; render(); });
+$showCompare.addEventListener("click", () => { showCompare = !showCompare; render(); });
+$showSeason.addEventListener("click", () => { showSeason = !showSeason; render(); });
+$showPace.addEventListener("click", () => { showPace = !showPace; render(); });
 $scope.addEventListener("change", () => { selected = []; render(); });
 $include.addEventListener("change", () => { selected = []; render(); });
 $mode.addEventListener("change", render);
@@ -358,6 +391,10 @@ function render() {
   const label = store.itemLabel(item);
   const perN = Number($perN.value);
   $perN.disabled = mode === "best";
+  $showCompare.classList.toggle("active", showCompare);
+  $showSeason.classList.toggle("active", showSeason);
+  $showPace.classList.toggle("active", showPace);
+  $chartCard.hidden = !showCompare;
 
   const roster = store.rosterAsOf(date, { sex, includeWithdraw: scope === "member" });
   const pool = scope === "all" ? store.studentsBySex(sex) : roster;
@@ -381,8 +418,10 @@ function render() {
     renderTable(document.getElementById("table"), [
       { label: "#", cls: "mid", render: (r) => `<span class="rank">${r.rank}</span>` },
       { label: "選手", cls: "name", render: (r) => nameLink(r.student) },
-      { label: "比較", cls: "mid", render: (r) => compareBtn(r.student) },
+      ...(showCompare ? [{ label: "比較", cls: "mid", render: (r) => compareBtn(r.student) }] : []),
       { label: "ベスト", cls: "num", render: (r) => `<span class="time">${scoreText(r.record)}</span>` },
+      ...(showPace ? [{ label: "ペース", cls: "num", render: (r) =>
+        `<span class="time" style="color:var(--muted)">${paceLabel(r.seconds, item)}</span>` }] : []),
       { label: "樹立日", cls: "mid", render: (r) => fmtDateCell(r.record, r.student) },
       { label: "大会", render: (r) => r.record.competitionId
         ? `<a href="race.html?type=competition&id=${r.record.competitionId}">${esc(r.record.competitionName || "—")}</a>`
@@ -397,7 +436,6 @@ function render() {
         : `<span class="time" style="color:var(--muted)">${formatDiff(r.seconds - rows[0].seconds)}</span>` },
     ], rows, { empty: "この時点では該当する記録がありません" });
     bindPicks();
-    if (!selected.length) { selected = rows.slice(0, 3).map((r) => r.student.id); highlightPicks(); }
   } else {
     // 1人複数行：その選手の上位 N 本（または全記録）を並べる
     const list = [];
@@ -428,10 +466,12 @@ function render() {
     renderTable(document.getElementById("table"), [
       { label: "#", cls: "mid", render: (r) => `<span class="rank">${r.rank}</span>` },
       { label: "選手", cls: "name", render: (r) => nameLink(r.student) },
-      { label: "比較", cls: "mid", render: (r) => compareBtn(r.student) },
+      ...(showCompare ? [{ label: "比較", cls: "mid", render: (r) => compareBtn(r.student) }] : []),
       { label: "本人", cls: "mid", render: (r) => `<span class="badge ${r.own === 1 ? "green" : "dim"}">${r.own}位</span>`
         + (r.total > r.own ? `<span style="color:var(--muted);font-size:11px">/${r.total}</span>` : "") },
       { label: "記録", cls: "num", render: (r) => `<span class="time">${scoreText(r.record)}</span>` },
+      ...(showPace ? [{ label: "ペース", cls: "num", render: (r) =>
+        `<span class="time" style="color:var(--muted)">${paceLabel(r.seconds, item)}</span>` }] : []),
       { label: "日付", cls: "mid", render: (r) => fmtDateCell(r.record, r.student) },
       { label: "大会", render: (r) => r.record.competitionId
         ? `<a href="race.html?type=competition&id=${r.record.competitionId}">${esc(r.record.competitionName || "—")}</a>`
@@ -442,7 +482,7 @@ function render() {
     bindPicks();
   }
 
-  drawChart();
+  if (showCompare) drawChart();
   renderSeasonNote();
   // ハイライト候補＝いま表に出ている選手
   tableStudents = [...new Map((currentRows || []).filter((r) => r.student).map((r) => [r.student.id, r.student])).values()];
@@ -450,10 +490,11 @@ function render() {
 }
 
 function renderSeasonNote() {
-  document.getElementById("seasonNote").innerHTML =
-    `<span style="display:inline-block;width:12px;height:12px;background:#eef7f0;box-shadow:inset 3px 0 0 var(--accent);vertical-align:-2px;margin-right:6px"></span>` +
-    t(`緑の行は本赛季（${SEASON.label}：${SEASON.from} 〜 ${SEASON.to}）の記録です。`,
-      `绿色行是本赛季（${SEASON.label}：${SEASON.from} 〜 ${SEASON.to}）的成绩。`);
+  document.getElementById("seasonNote").innerHTML = showSeason
+    ? `<span style="display:inline-block;width:12px;height:12px;background:#eef7f0;box-shadow:inset 3px 0 0 var(--accent);vertical-align:-2px;margin-right:6px"></span>`
+      + t(`緑の行は今季（${SEASON.label}：${SEASON.from} 〜 ${SEASON.to}）の記録です。`,
+        `绿色行是本赛季（${SEASON.label}：${SEASON.from} 〜 ${SEASON.to}）的成绩。`)
+    : t("今季の背景色表示はオフです。", "本赛季背景色显示已关闭。");
 }
 
 /** 选手名 → 个人页；「＋」按钮 → 加入下面的对比图 */

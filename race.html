@@ -20,6 +20,7 @@
 <script type="module">
 import { loadStore, formatScore, formatDiff, scoreText } from "./assets/store.js";
 import { mountLayout, setGeneratedAt, renderTable, fmtDate, fmtDateFull, gradeLabel, qs, esc, remarkBadge } from "./assets/ui.js";
+import { t } from "./assets/i18n.js";
 
 const store = await loadStore();
 mountLayout("race.html");
@@ -31,6 +32,28 @@ const headEl = document.getElementById("head");
 const bodyEl = document.getElementById("body");
 // 記録会などは組ごとに見たいことが多いので、既定は「組別」。?sort=time で記録順にもできる。
 let sortMode = qs("sort") === "time" ? "time" : "group";
+const ITEM_DISTANCE_M = {
+  eight_800m: 800, fifteen_1500m: 1500, one_mile: 1609.344,
+  three_3000m: 3000, three_3000sc: 3000, five_5000m: 5000, five_km: 5000,
+  ten_10000m: 10000, ten_km: 10000, fifteen_km: 15000, twenty_km: 20000,
+  twenty_three_five_km: 23500, half_marathon: 21097.5, thirty_km: 30000,
+  marathon: 42195, two_mile: 3218.688, eight_km: 8000, ten_mile: 16093.44,
+};
+
+function intervalPace(record) {
+  const match = String(record.distance || "").match(/([\d.]+)\s*km/i);
+  if (!match || record.seconds == null) return "—";
+  const pace = record.seconds / Number(match[1]);
+  const minutes = Math.floor(pace / 60);
+  return `${minutes}:${(pace - minutes * 60).toFixed(1).padStart(4, "0")}/km`;
+}
+function competitionPace(seconds, item) {
+  const meters = ITEM_DISTANCE_M[item];
+  if (!meters || seconds == null) return "—";
+  const pace = seconds / (meters / 1000);
+  const minutes = Math.floor(pace / 60);
+  return `${minutes}:${(pace - minutes * 60).toFixed(1).padStart(4, "0")}/km`;
+}
 
 /**
  * 名前の書き方が違うけど同じ大会、という組（必要になったらここに足す）。
@@ -196,10 +219,16 @@ function renderCompetition() {
     bodyEl.append(card);
 
     const hasGroup = rows.some((r) => r.group);
+    if (sortMode === "time") {
+      rows.forEach((record, index) => { record.__overallRank = index + 1; });
+    }
     const body = card.querySelector(".body");
     renderTable(body, [
-      { label: "順位", cls: "mid", render: (r) => r.rank
-        ? `<span class="${r.rank <= 3 ? "rank r" + r.rank : "rank"}">${r.rank}</span>` : "—" },
+      sortMode === "time"
+        ? { label: t("総合順位", "总排名"), cls: "mid", render: (r) =>
+          `<span class="${r.__overallRank <= 3 ? "rank r" + r.__overallRank : "rank"}">${r.__overallRank}</span>` }
+        : { label: hasGroup ? t("組順位", "组内排名") : t("順位", "排名"), cls: "mid", render: (r) => r.rank
+          ? `<span class="${r.rank <= 3 ? "rank r" + r.rank : "rank"}">${r.rank}</span>` : "—" },
       { label: "選手", cls: "name", render: (r) => {
         const s = store.student(r.studentId);
         return s ? `<a href="player.html?id=${s.id}">${esc(s.name)}</a>` : "—";
@@ -207,6 +236,10 @@ function renderCompetition() {
       { label: "学年", cls: "mid", render: (r) => gradeLabel(store.gradeOfRecord(r, store.student(r.studentId))) },
       { label: "記録", cls: "num", render: (r) => r.isFinished === false
         ? `<span class="badge dim">DNF</span>` : `<span class="time">${esc(r.score || "—")}</span>` },
+      ...(ITEM_DISTANCE_M[item] ? [{ label: "ペース", cls: "num", render: (r) =>
+        `<span class="time" style="color:var(--muted)">${competitionPace(r.seconds, item)}</span>` }] : []),
+      ...(sortMode === "time" && hasGroup ? [{ label: t("組順位", "组内排名"), cls: "mid", render: (r) =>
+        r.rank ? `<span class="badge">${r.rank}位</span>` : "—" }] : []),
       ...(hasGroup ? [{ label: "組", cls: "mid", render: (r) => esc(r.group || "—") }] : []),
       { label: "備考", render: (r) => remarkBadge(r.remark) },
     ], rows);
@@ -264,6 +297,7 @@ function renderEkiden(roundId = id) {
 
   const teamRanks = records.map((r) => r.teamRank).filter((x) => x != null);
   const finalRank = (!multiTeam && teamRanks.length) ? teamRanks[teamRanks.length - 1] : null;
+  const openEntry = records.some((r) => /オープン参加/.test(r.remark || ""));
   const awards = records.filter((r) => r.rank === 1).length;
 
   const firstHalf = records.filter((r) => r.interval <= 5);
@@ -286,8 +320,9 @@ function renderEkiden(roundId = id) {
     <h1>${esc(title)}</h1>
     <p>${fmtDateFull(round.date)}
       ${totalHtml}
-      ${finalRank ? ` ／ 総合順位 <b>${finalRank}位</b>` : ""}
-      ${awards ? ` ／ 区間賞 <b>${awards}</b>` : ""}
+      ${openEntry ? ` ／ ${t("オープン参加", "公开参赛")}` : ""}
+      ${finalRank ? ` ／ 総合順位 <b>${finalRank}位${openEntry ? t("相当", "相当") : ""}</b>` : ""}
+      ${awards ? ` ／ ${openEntry ? t("区間賞相当", "区间奖相当") : t("区間賞", "区间奖")} <b>${awards}</b>` : ""}
     </p>
   </div>` + (sameRounds.length > 1 ? `<section class="controls" style="margin-top:12px">
     <div class="field">
@@ -321,9 +356,9 @@ function renderEkiden(roundId = id) {
     const card = document.createElement("section");
     card.className = "card pad-0";
     card.style.marginBottom = "16px";
-    const t = totalOf(list);
-    const note = t != null
-      ? `<span class="hint">総合記録 <b class="time">${formatScore(t, false)}</b> ／ ${list.length}区間</span>`
+    const totalSeconds = totalOf(list);
+    const note = totalSeconds != null
+      ? `<span class="hint">総合記録 <b class="time">${formatScore(totalSeconds, false)}</b> ／ ${list.length}区間</span>`
       : `<span class="hint">${list.length}区間（総合記録なし）</span>`;
     card.innerHTML = `<div class="card-title" style="padding:16px 16px 0">
       <h3>${esc(sec.title)}</h3>${note}</div>
@@ -339,9 +374,12 @@ function renderEkiden(roundId = id) {
       } },
       { label: "学年", cls: "mid", render: (r) => gradeLabel(store.gradeOfRecord(r, store.student(r.studentId))) },
       { label: "区間記録", cls: "num", render: (r) => `<span class="time">${scoreText(r)}</span>` },
+      ...(hasDistance ? [{ label: "ペース", cls: "num", render: (r) =>
+        `<span class="time" style="color:var(--muted)">${intervalPace(r)}</span>` }] : []),
       { label: "区間順位", cls: "mid", render: (r) => r.rank
         ? `<span class="badge ${r.rank === 1 ? "gold" : ""}">${r.rank}位</span>` : "—" },
-      ...(hasTeamRank ? [{ label: "チーム順位", cls: "mid", render: (r) => r.teamRank ? `${r.teamRank}位` : "—" }] : []),
+      ...(hasTeamRank ? [{ label: "チーム順位", cls: "mid", render: (r) =>
+        r.teamRank ? `${r.teamRank}位${openEntry ? t("相当", "相当") : ""}` : "—" }] : []),
       { label: "備考", render: (r) => remarkBadge(r.remark) },
     ], list);
   }

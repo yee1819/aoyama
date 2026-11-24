@@ -375,6 +375,7 @@ apply();
 <script type="module">
 import { loadStore, academicYear } from "./assets/store.js";
 import { mountLayout, setGeneratedAt, renderTable, fmtDate, qs, esc, attachSuggestions } from "./assets/ui.js";
+import { t } from "./assets/i18n.js";
 
 const store = await loadStore();
 mountLayout("records.html");
@@ -521,13 +522,17 @@ function render() {
       { label: "大会", cls: "name", render: (r) => `<a href="race.html?type=ekiden&id=${r.id}">${esc(label(r))}</a>` },
       { label: "区間数", cls: "mid", render: (r) => r.intervalCount || (store.ekidenRecordsByRound.get(r.id) || []).length || "—" },
       { label: "区間賞", cls: "mid", render: (r) => {
-        const n = (store.ekidenRecordsByRound.get(r.id) || []).filter((x) => x.rank === 1).length;
-        return n ? `<span class="badge gold">${n}</span>` : "—";
+        const recs = store.ekidenRecordsByRound.get(r.id) || [];
+        const n = recs.filter((x) => x.rank === 1).length;
+        const open = recs.some((x) => /オープン参加/.test(x.remark || ""));
+        return n ? `<span class="badge gold"${open ? ` title="${t("オープン参加のため区間賞相当", "公开参赛，因此为区间奖相当")}"` : ""}>${n}${open ? t("相当", "相当") : ""}</span>` : "—";
       } },
       { label: "チーム順位", cls: "mid", render: (r) => {
         const recs = store.ekidenRecordsByRound.get(r.id) || [];
-        const ranks = recs.map((x) => x.teamRank).filter((x) => x != null);
-        return ranks.length ? `${Math.max(...ranks)}位` : "—";
+        const ranked = recs.filter((x) => x.teamRank != null).sort((a, b) => a.interval - b.interval);
+        const rank = ranked.at(-1)?.teamRank;
+        const open = recs.some((x) => /オープン参加/.test(x.remark || ""));
+        return rank ? `${rank}位${open ? t("相当", "相当") : ""}` : "—";
       } },
     ], list, { empty: "該当する駅伝がありません" });
   }

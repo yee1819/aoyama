@@ -64,6 +64,9 @@
           <option value="enrolled">在学中のみ</option>
           <option value="pb">自己ベスト</option>
         </select>
+        <select id="recItem" style="min-height:30px" aria-label="種目で絞り込み">
+          <option value="">全種目</option>
+        </select>
         <span class="hint" id="recCount"></span>
       </div>
     </div>
@@ -94,6 +97,14 @@ setGeneratedAt(store.generatedAt);
 const id = Number(qs("id"));
 const s = store.student(id);
 const profileEl = document.getElementById("profile");
+
+function intervalPace(record) {
+  const match = String(record.distance || "").match(/([\d.]+)\s*km/i);
+  if (!match || record.seconds == null) return "—";
+  const pace = record.seconds / Number(match[1]);
+  const minutes = Math.floor(pace / 60);
+  return `${minutes}:${(pace - minutes * 60).toFixed(1).padStart(4, "0")}/km`;
+}
 
 if (!s) {
   profileEl.innerHTML = `<div class="card empty">選手が見つかりません（id=${esc(qs("id") || "")}）</div>`;
@@ -224,9 +235,16 @@ if (!s) {
   else document.getElementById("chart").innerHTML = `<div class="chart-empty">記録がありません</div>`;
 
   // --- 大会記録 ---
+  const $recItem = document.getElementById("recItem");
+  $recItem.innerHTML = `<option value="">全種目</option>` +
+    chartItems.map((k) => `<option value="${k}">${store.itemLabel(k)}</option>`).join("");
   const renderHistory = () => {
     const history = store.history(id, { include: includeMode() });
-    document.getElementById("recCount").textContent = `${history.length} 件`;
+    const item = $recItem.value;
+    const shown = item ? history.filter((r) => r.item === item) : history;
+    document.getElementById("recCount").textContent = item
+      ? `${shown.length} / ${history.length} 件`
+      : `${history.length} 件`;
     renderTable(document.getElementById("history"), [
       { label: "日付", cls: "mid", render: (r) => fmtDateCell(r, s) },
       { label: "大会", render: (r) => r.competitionId
@@ -237,9 +255,10 @@ if (!s) {
       { label: "順位", cls: "mid", render: (r) => r.rank ? `<span class="badge ${r.rank === 1 ? "gold" : ""}">${r.rank}位</span>` : "—" },
       { label: "組", cls: "mid", render: (r) => esc(r.group || "—") },
       { label: "備考", render: (r) => remarkBadge(r.remark) },
-    ], history, { empty: "該当する記録がありません" });
+    ], shown, { empty: "該当する記録がありません" });
   };
   $recInclude.addEventListener("change", () => { renderHistory(); drawChart(); });
+  $recItem.addEventListener("change", renderHistory);
   renderHistory();
 
   // --- 駅伝記録 ---
@@ -251,6 +270,8 @@ if (!s) {
     { label: "区間", cls: "mid", render: (r) => r.interval ? `${r.interval}区` : "—" },
     { label: "距離", cls: "num", render: (r) => esc(r.distance || "—") },
     { label: "区間記録", cls: "num", render: (r) => `<span class="time">${esc(r.score || "—")}</span>` },
+    { label: "ペース", cls: "num", render: (r) =>
+      `<span class="time" style="color:var(--muted)">${intervalPace(r)}</span>` },
     { label: "区間順位", cls: "mid", render: (r) => r.rank ? `<span class="badge ${r.rank === 1 ? "gold" : ""}">${r.rank}位</span>` : "—" },
     { label: "チーム順位", cls: "mid", render: (r) => r.teamRank ? `${r.teamRank}位` : "—" },
   ], eki, { empty: "駅伝記録がありません" });

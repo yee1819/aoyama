@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>サイト機能ガイド | 青山学院大学 陸上競技部</title>
+<meta name="description" content="青山学院大学陸上競技部データベースの各ページでできることを、実際の画面と一緒に紹介します。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header data-site-header></header>
+
+<main class="guide-page">
+  <div class="breadcrumb"><a href="index.html">概況</a> / サイト機能ガイド</div>
+
+  <section class="guide-hero">
+    <div class="guide-hero-copy">
+      <span class="guide-kicker">青山学院大学 陸上競技部 データベース</span>
+      <h1>サイト機能ガイド</h1>
+      <p>選手、大会、自己ベスト、時点ランキング、三大駅伝をどこから見ればよいかを、実際の画面と一緒に案内します。初めての方も、見たいデータから順に開いてください。</p>
+      <div class="guide-hero-actions">
+        <a class="btn" href="index.html">データを見始める</a>
+        <a class="btn ghost" href="#guide-overview">機能を順番に見る</a>
+      </div>
+    </div>
+    <div class="guide-collage" aria-label="サイト画面の例">
+      <img class="lead" src="assets/guide/overview.webp" width="1200" height="832" alt="チーム概況ページの画面">
+      <img src="assets/guide/rankings.webp" width="1200" height="832" alt="時点ランキングページの画面" loading="lazy">
+      <img src="assets/guide/ekiden.webp" width="1200" height="832" alt="三大駅伝ページの画面" loading="lazy">
+    </div>
+  </section>
+
+  <nav class="guide-jump" aria-label="機能ガイド目次">
+    <a href="#guide-overview">01 概況</a>
+    <a href="#guide-rankings">02 時点ランキング</a>
+    <a href="#guide-best">03 自己ベスト</a>
+    <a href="#guide-players">04 選手詳細</a>
+    <a href="#guide-ekiden">05 三大駅伝</a>
+    <a href="#guide-records">06 記録一覧</a>
+    <a href="#guide-legend">記号の見方</a>
+  </nav>
+
+  <article class="guide-feature guide-anchor" id="guide-overview">
+    <div class="guide-feature-copy">
+      <span class="guide-kicker">01 / 全体をつかむ</span>
+      <h2>まずは「概況」から</h2>
+      <p>サイト全体の入口です。現在の部員数、収録データ数、最近の大会、最新の好記録を一画面で確認できます。</p>
+      <div class="guide-page-tabs">
+        <span class="guide-tabs-label">ページ内の機能</span>
+        <span class="guide-tab-chip">チーム概況</span>
+        <span class="guide-tab-chip">時点ランキング</span>
+        <span class="guide-tab-chip">現役ランキング</span>
+        <span class="guide-tab-chip">最近の大会</span>
+        <span class="guide-tab-chip">最新記録</span>
+      </div>
+      <ul>
+        <li>日付と種目を選び、過去の任意の時点へすぐ移動できます。</li>
+        <li>直近の三大駅伝をワンタップのショートカットとして表示します。</li>
+        <li>現役選手の5000m・10000m・ハーフマラソンの上位記録を確認できます。</li>
+      </ul>
+      <a class="btn ghost guide-open" href="index.html">概況を開く →</a>
+    </div>
+    <figure class="guide-shot">
+      <img src="assets/guide/overview.webp" width="1200" height="832" alt="チーム概況と時点ランキングの入口" loading="lazy">
+      <p class="hint">上のカードから日付と種目を選ぶと、その時点のランキングへ移動できます。</p>
+    </figure>
+  </article>
+
+  <article class="guide-feature reverse guide-anchor" id="guide-rankings">
+    <div class="guide-feature-copy">
+      <span class="guide-kicker">02 / その時点の順位</span>
+      <h2>時点ランキングで「あの日」を再現</h2>
+      <p>基準日、種目、性別、対象選手、成績の範囲を指定して、指定日時点で分かっている記録だけを使った順位を表示します。</p>
+      <div class="guide-page-tabs">
+        <span class="guide-tabs-label">ページ内の機能</span>
+        <span class="guide-tab-chip">各人のベスト</span>
+        <span class="guide-tab-chip">上位成績</span>
+        <span class="guide-tab-chip">全成績</span>
+        <span class="guide-tab-chip">選手比較・記録</span>
+        <span class="guide-tab-chip">選手比較・順位</span>
+        <span class="guide-tab-chip">TOP N 推移</span>
+        <span class="guide-tab-chip">比較</span>
+        <span class="guide-tab-chip">今季</span>
+        <span class="guide-tab-chip">ペース</span>
+      </div>
+      <ul>
+        <li>1人1本のベスト表示と、上位複数本・全成績の表示を切り替えられます。</li>
+        <li>「比較」を有効にすると、選んだ選手の記録推移や部内順位を重ねられます。</li>
+        <li>TOP N 推移では、上位N名または全員の平均記録の変化を確認できます。</li>
+        <li>「今季」は本学期の行を背景色で区別し、「ペース」は1kmあたりの配速を追加します。</li>
+      </ul>
+      <a class="btn ghost guide-open" href="rankings.html">時点ランキングを開く →</a>
+    </div>
+    <figure class="guide-shot">
+      <img src="assets/guide/rankings.webp" width="1200" height="832" alt="日付と項目を選ぶ時点ランキング画面" loading="lazy">
+      <p class="hint">基準日を変えるだけで、同じ種目の順位と比較対象を過去に戻せます。</p>
+    </figure>
+  </article>
+
+  <article class="guide-feature guide-anchor" id="guide-best">
+    <div class="guide-feature-copy">
+      <span class="guide-kicker">03 / 自己ベストと世代</span>
+      <h2>自己ベストを多角的に比較</h2>
+      <p>全員PB一覧、選手ごとの学年別PB、入学年ごとのまとめ、世代対決、全隊平均推移を切り替えて確認できます。</p>
+      <div class="guide-page-tabs">
+        <span class="guide-tabs-label">ページ内の機能</span>
+        <span class="guide-tab-chip">リスト</span>
+        <span class="guide-tab-chip">選手別（学年別）</span>
+        <span class="guide-tab-chip">全員PB一覧</span>
+        <span class="guide-tab-chip">一覧（種目別テーブル）</span>
+        <span class="guide-tab-chip">入学年サマリー（世代）</span>
+        <span class="guide-tab-chip">学年別（世代対決）</span>
+        <span class="guide-tab-chip">全チーム平均の推移</span>
+      </div>
+      <ul>
+        <li>5000m・10000m・ハーフマラソンを同じ画面で比較できます。</li>
+        <li>高校PB、樹立日、配速、学年、今季SBを追加表示できます。</li>
+        <li>PBは赤枠、学年は行の背景色、金・銀・銅は記録水準の目安として表示します。</li>
+        <li>「現役」で絞り込み、学年タブから同世代の選手を探せます。</li>
+      </ul>
+      <a class="btn ghost guide-open" href="best.html">自己ベストを開く →</a>
+    </div>
+    <figure class="guide-shot">
+      <img src="assets/guide/best.webp" width="1200" height="832" alt="全員PBと学年別ベストを比較する画面" loading="lazy">
+      <p class="hint">列と表示対象を切り替えながら、現在の到達点と学年ごとの伸びを比較できます。</p>
+    </figure>
+  </article>
+
+  <article class="guide-feature reverse guide-anchor" id="guide-players">
+    <div class="guide-feature-copy">
+      <span class="guide-kicker">04 / 選手を深く見る</span>
+      <h2>部員一覧から個人ページへ</h2>
+      <p>部員を検索し、名前を開くと個人ページへ移動します。プロフィール、自己ベスト、学年別PB、記録推移、大会記録、駅伝記録を一か所にまとめています。</p>
+      <div class="guide-page-tabs">
+        <span class="guide-tabs-label">ページ内の機能</span>
+        <span class="guide-tab-chip">カード</span>
+        <span class="guide-tab-chip">テーブル</span>
+        <span class="guide-tab-chip">自己ベスト</span>
+        <span class="guide-tab-chip">自己ベスト推移（学年別）</span>
+        <span class="guide-tab-chip">記録の推移</span>
+        <span class="guide-tab-chip">大会記録</span>
+        <span class="guide-tab-chip">駅伝記録</span>
+        <span class="guide-tab-chip">全種目</span>
+      </div>
+      <ul>
+        <li>大会記録は種目で絞り込め、同じ選手の5000mだけ、ハーフだけを確認できます。</li>
+        <li>自己ベストや大会名をクリックすると、その記録を出した大会ページへ移動します。</li>
+        <li>記録推移は在学期間だけを横軸にし、種目と折れ線・階段表示を切り替えられます。</li>
+      </ul>
+      <a class="btn ghost guide-open" href="players.html">部員一覧を開く →</a>
+    </div>
+    <div class="guide-shot-pair guide-shot">
+      <img src="assets/guide/players.webp" width="1200" height="832" alt="部員一覧と検索画面" loading="lazy">
+      <img src="assets/guide/player.webp" width="1200" height="832" alt="選手個人ページの自己ベストと推移" loading="lazy">
+      <p class="hint">一覧で選手を探し、個人ページでその選手だけの記録を詳しく追えます。</p>
+    </div>
+  </article>
+
+  <article class="guide-feature guide-anchor" id="guide-ekiden">
+    <div class="guide-feature-copy">
+      <span class="guide-kicker">05 / 三大駅伝</span>
+      <h2>箱根・全日本・出雲を区間から比較</h2>
+      <p>区間別ランキング、総合成績・比較、総合成績一覧、出場者の4つの見方を用意しています。</p>
+      <div class="guide-page-tabs">
+        <span class="guide-tabs-label">ページ内の機能</span>
+        <span class="guide-tab-chip">区間別ランキング</span>
+        <span class="guide-tab-chip">総合成績・比較</span>
+        <span class="guide-tab-chip">総合成績一覧</span>
+        <span class="guide-tab-chip">出場者</span>
+      </div>
+      <ul>
+        <li>大会、距離、並び順、表示対象を選び、区間記録と配速を比較できます。</li>
+        <li>区間距離が変わった大会は「現行コース」と「旧コース」に分けて表示します。</li>
+        <li>団体名次、区間賞数、出場選手、各選手の三大駅伝成績を確認できます。</li>
+      </ul>
+      <a class="btn ghost guide-open" href="ekiden-interval.html">三大駅伝を開く →</a>
+    </div>
+    <figure class="guide-shot">
+      <img src="assets/guide/ekiden.webp" width="1200" height="832" alt="三大駅伝の区間別ランキング画面" loading="lazy">
+      <p class="hint">距離の変遷を意識しながら、異なる大会・世代の区間記録を並べて比較できます。</p>
+    </figure>
+  </article>
+
+  <article class="guide-feature reverse guide-anchor" id="guide-records">
+    <div class="guide-feature-copy">
+      <span class="guide-kicker">06 / 大会と成績を探す</span>
+      <h2>記録一覧から大会ページへ</h2>
+      <p>大会名、選手名、年度、月、大会の種類から記録を探せます。大会ページでは組ごとの順位と、組をまたいだ総合順位を切り替えて確認できます。</p>
+      <div class="guide-page-tabs">
+        <span class="guide-tabs-label">ページ内の機能</span>
+        <span class="guide-tab-chip">記録一覧</span>
+        <span class="guide-tab-chip">大会・記録会</span>
+        <span class="guide-tab-chip">駅伝</span>
+        <span class="guide-tab-chip">三大駅伝</span>
+        <span class="guide-tab-chip">組順位（組→記録）</span>
+        <span class="guide-tab-chip">記録順（速い順）</span>
+      </div>
+      <ul>
+        <li>大会シリーズが分かる場合は、同じ大会の別の回へすぐ移動できます。</li>
+        <li>「記録順」では総合順位と組順位を同時に表示します。</li>
+        <li>距離が分かる種目には配速を表示し、組ごとのまとまりを見やすく区切ります。</li>
+        <li>選手名から個人ページ、大会名から大会ページへ移動できます。</li>
+      </ul>
+      <a class="btn ghost guide-open" href="records.html">記録一覧を開く →</a>
+    </div>
+    <div class="guide-shot-pair guide-shot">
+      <img src="assets/guide/records.webp" width="1200" height="832" alt="大会と記録を検索する画面" loading="lazy">
+      <img src="assets/guide/race.webp" width="1200" height="832" alt="大会ページの組順位と総合順位" loading="lazy">
+      <p class="hint">検索した大会を開くと、同じ種目でも組ごとの順位と全体の順位を区別して確認できます。</p>
+    </div>
+  </article>
+
+  <section class="guide-legend guide-anchor" id="guide-legend">
+    <div class="guide-section-head">
+      <span class="guide-kicker">データを読む</span>
+      <h2>記号と背景色の見方</h2>
+      <p>表や個人ページでよく使う印です。記録そのものと、更新状況を分けて確認できます。</p>
+    </div>
+    <div class="guide-legend-grid">
+      <div><span class="badge pb">PB</span><b>自己ベスト</b><p>その選手の自己最高記録を更新した記録です。</p></div>
+      <div><span class="badge sb">SB</span><b>シーズンベスト</b><p>4月1日から翌年3月31日までの、そのシーズン最高記録です。</p></div>
+      <div><span class="badge">初</span><b>初レース</b><p>その種目で初めて記録されたレースです。ペース走などは別の備考を優先します。</p></div>
+      <div><span class="badge dim">DNF</span><b>未完走</b><p>出場しましたが、途中棄権などで記録を完了できなかったことを示します。</p></div>
+      <div class="legend-wide"><span class="guide-color-chip"></span><b>緑の背景</b><p>本学期（4月1日〜翌年3月31日）に樹立された記録です。時点ランキングでは「今季」で表示を切り替えられます。</p></div>
+    </div>
+  </section>
+
+  <section class="guide-end">
+    <div>
+      <span class="guide-kicker">準備ができました</span>
+      <h2>見たいデータから始めてください</h2>
+      <p>過去の順位、選手の成長、大会の詳細、三大駅伝の区間記録へすぐ移動できます。</p>
+    </div>
+    <div class="guide-hero-actions">
+      <a class="btn" href="index.html">概況へ</a>
+      <a class="btn ghost" href="rankings.html">時点ランキングへ</a>
+    </div>
+  </section>
+</main>
+
+<footer data-site-footer></footer>
+
+<script type="module">
+import { mountLayout, setGeneratedAt } from "./assets/ui.js";
+mountLayout("about.html");
+fetch("data/meta.json")
+  .then((response) => response.ok ? response.json() : null)
+  .then((meta) => { if (meta?.generatedAt) setGeneratedAt(meta.generatedAt); })
+  .catch(() => {});
+</script>
+</body>
+</html>

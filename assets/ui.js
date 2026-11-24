@@ -12,6 +12,77 @@ const NAV = [
   { href: "about.html", label: "このサイトについて" },
 ];
 
+const INTRO_SEEN_KEY = "aoyama.intro.guide.v1";
+
+function hasSeenIntro() {
+  try {
+    return localStorage.getItem(INTRO_SEEN_KEY) === "1";
+  } catch {
+    try {
+      return sessionStorage.getItem(INTRO_SEEN_KEY) === "1";
+    } catch {
+      return false;
+    }
+  }
+}
+
+function markIntroSeen() {
+  try {
+    localStorage.setItem(INTRO_SEEN_KEY, "1");
+  } catch {
+    try { sessionStorage.setItem(INTRO_SEEN_KEY, "1"); } catch { /* ignore */ }
+  }
+}
+
+/** 各端末の初回アクセス時だけ、機能ガイドへの案内を表示する。 */
+function mountIntroGuide() {
+  const page = location.pathname.split("/").pop() || "index.html";
+  if (page === "about.html" || page === "guide.html") {
+    markIntroSeen();
+    return;
+  }
+  if (hasSeenIntro() || document.getElementById("introGuide")) return;
+
+  const modal = document.createElement("div");
+  modal.id = "introGuide";
+  modal.className = "intro-modal";
+  modal.innerHTML = `<section class="intro-dialog" role="dialog" aria-modal="true"
+      aria-labelledby="introGuideTitle" aria-describedby="introGuideBody" tabindex="-1">
+    <div class="intro-kicker">青山学院大学 陸上競技部 データベース</div>
+    <h2 id="introGuideTitle">サイト紹介</h2>
+    <p id="introGuideBody">このサイトでは、選手や大会の記録、指定日時点のランキング、箱根・全日本・出雲の区間成績をまとめて見られます。</p>
+    <p class="hint">初回のみ表示されます。あとからページ下部の「機能ガイド」で確認できます。</p>
+    <div class="intro-actions">
+      <button type="button" class="btn ghost" data-intro-close>そのまま見る</button>
+      <button type="button" class="btn" data-intro-open>機能ガイドを見る</button>
+    </div>
+  </section>`;
+  document.body.append(modal);
+  document.body.classList.add("intro-open");
+
+  const dialog = modal.querySelector(".intro-dialog");
+  const close = () => {
+    markIntroSeen();
+    document.body.classList.remove("intro-open");
+    modal.remove();
+  };
+  modal.querySelector("[data-intro-close]").addEventListener("click", close);
+  modal.querySelector("[data-intro-open]").addEventListener("click", () => {
+    markIntroSeen();
+    location.href = "guide.html";
+  });
+  modal.addEventListener("click", (event) => {
+    if (event.target === modal) close();
+  });
+  modal.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") close();
+  });
+  requestAnimationFrame(() => {
+    modal.classList.add("open");
+    dialog.focus();
+  });
+}
+
 export function mountLayout(active) {
   initI18n();
   const header = document.querySelector("[data-site-header]");
@@ -32,10 +103,12 @@ export function mountLayout(active) {
     footer.className = "site-footer";
     footer.innerHTML = `<div class="inner">
       <span>個人運営の非公式ファンサイトです。記録は公開情報をもとに作成しています。
-        <a href="about.html">このサイトについて</a></span>
+        <a href="about.html">このサイトについて</a>
+        <a href="guide.html">機能ガイド</a></span>
       <span>最終更新：<span data-generated-at>—</span></span>
     </div>`;
   }
+  mountIntroGuide();
 }
 
 export function setGeneratedAt(text) {
